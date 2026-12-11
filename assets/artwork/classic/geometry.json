@@ -9707,6 +9707,18 @@
    1200
   ]
  },
+ "birds/ictinia-mississippiensis.webp": {
+  "box": [
+   0.14,
+   0.31,
+   0.62,
+   0.86
+  ],
+  "cut": [
+   904,
+   1200
+  ]
+ },
  "birds/iduna-opaca.webp": {
   "box": [
    0.019428362846374513,
