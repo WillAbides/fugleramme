@@ -23,8 +23,10 @@ from urllib.parse import urljoin
 import pytest
 from PIL import Image
 
-from fugleramme import api, birdweather, fake
+from fugleramme import api, birdweather, e6, fake
 from fugleramme.api import ApiSource
+from fugleramme.render.dither import CALIBRATED, STANDARD, dither
+from fugleramme.render.paper import PANEL_PAPER
 from fugleramme.settings import Settings, SettingsStore
 from fugleramme.status import Status
 from fugleramme.web import LOGIN, LOGOUT, STATIC_DIR, admin, base_path, server
@@ -251,6 +253,30 @@ def test_the_e6_page_is_the_loop_s_frame_packed(ext_eink_panel):
     assert status == 200
     assert headers["Content-Type"] == "application/octet-stream"
     assert body[:4] == b"E6F1" and len(body) == 20 + 960_000
+
+
+def _drawn(status: Status) -> Image.Image:
+    """A page as the loop leaves it: dithered in STANDARD, beside the page it came from."""
+    page = Image.new("RGB", (1600, 1200), PANEL_PAPER)
+    page.paste((40, 120, 60), (400, 300, 1200, 900))
+    status.rendered((dither(page, STANDARD), 0), page, STANDARD)
+    return page
+
+
+def test_an_e6_client_can_ask_for_another_profile_than_the_frame_s(ext_eink_panel):
+    page = _drawn(ext_eink_panel.status)
+    plain = _fetch(ext_eink_panel.base + "/frame.e6")[2]
+
+    status, _headers, body = _fetch(ext_eink_panel.base + "/frame.e6?profile=calibrated-spectra6")
+
+    assert status == 200
+    assert body == e6.encode(dither(page, CALIBRATED), 0, 0)
+    assert body != plain
+
+
+def test_a_profile_an_e6_client_asks_for_must_be_one_the_frame_has(ext_eink_panel):
+    _drawn(ext_eink_panel.status)
+    assert _fetch(ext_eink_panel.base + "/frame.e6?profile=sepia")[0] == 400
 
 
 def test_a_changed_panel_refresh_reaches_the_e6_header(ext_eink_panel):

@@ -44,6 +44,7 @@ from urllib.parse import parse_qs, urlencode, urlparse
 from .. import __version__, buttons, e6, modes, updates, wifi
 from ..languages import namer
 from ..panel import Panel, external_turn, resolution_of, to_glass
+from ..render.dither import PROFILES, dither
 from ..render.fonts import FONTS_DIR, TITLE_CUT
 from ..render.page import banded
 from ..render.paper import paper_tile
@@ -192,6 +193,9 @@ def make_handler(
     # The panel page last packed for /frame.e6, the poll it carried, and the frame
     # it was packed from.
     packed: tuple[Frame, int, bytes] | None = None
+    # The loop's frame dithered again for a client of /frame.e6 that asked for another
+    # profile: the frame, the profile asked for, and the frame in it.
+    reprofiled: tuple[Frame, str, Frame] | None = None
     # The same for /frame.png, with how far it was turned in place of the poll.
     pictured: tuple[Frame, int, bytes] | None = None
     # The kiosk polls every few seconds, so one warning per failed request would
@@ -507,6 +511,18 @@ def make_handler(
                 self._send(503, b"no page rendered yet", "text/plain", self._client_headers())
             return frame
 
+        def _in_profile(self, frame: Frame, profile: str) -> Frame:
+            """`frame`, or the page it was dithered from in the `profile` a client asked for,
+            dithered once per page. The page is only taken while it is still `frame`'s: the
+            loop may hand over a new one between two reads."""
+            nonlocal reprofiled
+            drawn = status.drawn
+            if not profile or drawn is None or drawn[0] is not frame or drawn[2] == profile:
+                return frame
+            if reprofiled is None or reprofiled[0] is not frame or reprofiled[1] != profile:
+                reprofiled = (frame, profile, (dither(drawn[1], profile), frame[1]))
+            return reprofiled[2]
+
         def _e6(self):
             nonlocal packed
             frame = self._external_frame()
@@ -516,6 +532,12 @@ def make_handler(
                 refusal = b'/frame.e6 is only for the 7.3", 7.5" and 13.3" panels'
                 self._send(404, refusal, "text/plain", self._client_headers())
                 return
+            profile = self._query().get("profile", [""])[0]
+            if profile and profile not in PROFILES:
+                refusal = f"profile is one of {', '.join(PROFILES)}".encode()
+                self._send(400, refusal, "text/plain", self._client_headers())
+                return
+            frame = self._in_profile(frame, profile)
             poll = store.get().refresh_minutes
             if packed is None or packed[0] is not frame or packed[1] != poll:
                 packed = (frame, poll, e6.encode(*frame, poll))

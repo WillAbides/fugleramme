@@ -17,7 +17,7 @@ from PIL import Image
 
 from fugleramme import api, modes, service
 from fugleramme.config import Config
-from fugleramme.render.dither import MEASURED
+from fugleramme.render.dither import CALIBRATED
 from fugleramme.settings import Settings, SettingsStore
 from fugleramme.status import MatTest, Status
 
@@ -86,7 +86,7 @@ def test_the_loop_holds_its_last_page_when_the_detector_goes_away(
     assert np.asarray(Image.open(config.output_path)).std() > 0.5  # birds, not bare paper
 
 
-def test_new_panel_colours_redraw_the_page(tmp_path, images, detector, monkeypatch):
+def test_a_new_rendering_profile_redraws_the_page(tmp_path, images, detector, monkeypatch):
     """The page itself is unchanged, so only the loop's key can see the pick."""
     url, _httpd = detector(count=40, seed=0)
     monkeypatch.setattr(api, "_TTL", 0)
@@ -104,7 +104,7 @@ def test_new_panel_colours_redraw_the_page(tmp_path, images, detector, monkeypat
         on_glass.append(config.output_path.read_bytes())
         if len(on_glass) == 1:
             store = SettingsStore(config.config_path, Settings(detector_url=url))
-            store.update(panel_colours=MEASURED)
+            store.update(rendering_profile=CALIBRATED)
         if len(on_glass) == 2:
             raise _Stop
 

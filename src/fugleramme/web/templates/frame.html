@@ -43,8 +43,8 @@
     <select name="rotation">{{ options(rotations, settings.rotation) }}</select></label>
   <label><span>Refresh {{ hint("How long the panel holds a page before new birds may change it") }}</span>
     <select name="refresh_minutes">{{ options(refreshes, settings.refresh_minutes) }}</select></label>
-  <label><span>Panel colours {{ hint("How the page is reduced to the panel's six inks.\n\nStandard dithers against Pimoroni's palette for the Inky Impression. Measured inks dithers against the inks of a 13.3\" Spectra 6 panel as photographed. It can keep greens truer, but takes longer to draw.") }}</span>
-    <select name="panel_colours">{{ options(colours, settings.panel_colours) }}</select></label>
+  <label><span>Rendering profile {{ hint("How the bird's colours are made from the panel's six inks.\n\nStandard dithers against Pimoroni's palette for the Inky Impression. Calibrated dithers against the inks of one 13.3\" Spectra 6 panel as photographed. It can keep greens truer, but takes longer to draw, and Standard may still look better on your panel.") }}</span>
+    <select name="rendering_profile">{{ options(profiles, settings.rendering_profile) }}</select></label>
 </div>
 
 <div class="card">

@@ -225,6 +225,8 @@ already dithered and rotated as necessary.
 Choose your panel size under **External panel size**. **Rotation**, **Margin** and
 **Panel refresh** all apply to it. Until you choose one, it gets the same as the Inky connected to this frame, or a 13.3" page if there is none.
 
+The page comes in the frame's [**Rendering profile**](frame.md#rendering-profile). A client can ask for the other one for its own panel by adding `?profile=standard` or `?profile=calibrated-spectra6` to `/frame.e6`, and gets `400` for anything else. The first such request after a new page waits while the frame dithers it, up to a few seconds on a Pi.
+
 **External panel size** and **Rotation** are separate choices: the first is the width × height your panel takes, the second is how the frame actually hangs. If the panel refuses the image, the size is likely wrong. If it shows sideways, check the size first, then Rotation.
 
 Every response from `/frame.e6` and `/frame.png`, errors included, has these headers:

@@ -545,8 +545,8 @@ def _on_panel(io: Io, frame: Frame, panel: Panel) -> Draw:
             "flashes while it updates.",
             "hint",
         )
-        # Flat, and in the frame's panel colours, as the panel's own page.
-        page = dither(_page(frame, shown, textured=False), frame.settings.panel_colours)
+        # Flat, and in the frame's rendering profile, as the panel's own page.
+        page = dither(_page(frame, shown, textured=False), frame.settings.rendering_profile)
         # An Inky cut off part way through its waveform is left in a mess.
         with held(signal.SIGINT):
             panel.push(page, frame.settings.rotation)

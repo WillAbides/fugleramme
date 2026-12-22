@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from fugleramme.render.dither import MEASURED, STANDARD
+from fugleramme.render.dither import CALIBRATED, STANDARD
 
 pytestmark = pytest.mark.skipif(
     platform.libc_ver()[0] != "glibc", reason="measures glibc's allocator, through /proc"
@@ -126,13 +126,13 @@ def test_memory_does_not_build_up_from_one_render_to_the_next(plates):
     assert sizes[-1] - sizes[0] < 35, sizes
 
 
-@pytest.mark.parametrize("colours", [STANDARD, MEASURED])
-def test_a_render_peaks_under_its_ceiling(plates, colours):
+@pytest.mark.parametrize("profile", [STANDARD, CALIBRATED])
+def test_a_render_peaks_under_its_ceiling(plates, profile):
     """Two tripwires, each with room for a library to grow in. The standard dither takes
     the process 40 MB above where it stood, and 80 MB or more with its pre-pass over the
     whole page at once, or with one more copy of the page in float64. The measured one
     takes 33 MB. Packing and drawing this page takes 57 MB, and 157 MB with every decoded
     plate kept to the end of the draw."""
-    dithered, drawn = _measured(_PANEL_PAGE, plates, colours)
+    dithered, drawn = _measured(_PANEL_PAGE, plates, profile)
     assert dithered < 55
     assert drawn < 75

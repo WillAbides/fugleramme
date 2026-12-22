@@ -20,7 +20,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from fugleramme.render.dither import MEASURED, STANDARD, dither
+from fugleramme.render.dither import CALIBRATED, STANDARD, dither
 from fugleramme.render.paper import PAD, PANEL_PAPER, process_sprite
 
 EXPECTED = Path(__file__).parent / "expected"
@@ -99,7 +99,7 @@ DRAWN: dict[str, Callable[[], Image.Image]] = {
     "halo-pale-textured": lambda: process_sprite(_cutout(*_PALE), (516 - PAD, 456 - PAD)),
     "halo-pale-flat": lambda: process_sprite(_cutout(*_PALE), (0, 0), textured=False),
     "dither-page": lambda: dither(_page(), STANDARD),
-    "dither-page-measured": lambda: dither(_page(), MEASURED),
+    "dither-page-calibrated": lambda: dither(_page(), CALIBRATED),
 }
 
 

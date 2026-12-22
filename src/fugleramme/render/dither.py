@@ -9,11 +9,11 @@ so this module owns the reduction and the saved frame matches the glass.
 
 Index order below is the driver's (`inky.inky_el133uf1`), which the remap
 depends on. The page always carries `PALETTE_6`, a blend of the driver's two
-palettes that the driver remaps 1:1. The frame's `panel_colours` picks how each
+palettes that the driver remaps 1:1. The frame's `rendering_profile` picks how each
 pixel's index is chosen. STANDARD dithers against the blend itself: the
 "desaturated" set is what the driver writes, the "saturated" set is nearer what
 the panel actually shows, so dithering against the blend measures color distance
-in roughly panel space. MEASURED picks against `INKS`, the colors the glass shows
+in roughly panel space. CALIBRATED picks against `INKS`, the colors the glass shows
 as photographed, with the error carried in linear light, so a mix of inks averages
 to the plate on the glass.
 """
@@ -31,10 +31,10 @@ _SATURATED = [(0, 0, 0), (161, 164, 165), (208, 190, 71), (156, 72, 75), (61, 59
 
 BLACK = 0  # the index, for painting straight onto a dithered page
 
-# The frame's `panel_colours`, by the name a setting saves, and what the admin calls each.
+# The frame's `rendering_profile`, by the name a setting saves, and what the admin calls each.
 STANDARD = "standard"
-MEASURED = "measured"
-PANEL_COLOURS = {STANDARD: "Standard", MEASURED: "Measured inks"}
+CALIBRATED = "calibrated-spectra6"
+PROFILES = {STANDARD: "Standard", CALIBRATED: 'Calibrated: 13.3" Spectra 6'}
 
 # Matches the inky default. Raising it dithers against duller targets, which
 # spreads more ink; the blend must stay nearest-neighbour to _DESATURATED or the
@@ -210,8 +210,8 @@ def _diffuse(light: np.ndarray, black: np.ndarray) -> np.ndarray:
     return out.reshape(height, width)
 
 
-def _measured(image: Image.Image) -> Image.Image:
-    """MEASURED: the page's paper is `_PAPER_TONE`, so anything paler than it is the bare
+def _calibrated(image: Image.Image) -> Image.Image:
+    """CALIBRATED: the page's paper is `_PAPER_TONE`, so anything paler than it is the bare
     white ink, and the faint lines in pale plumage are deepened first."""
     paper = np.array(PANEL_PAPER, np.float64)
     rgb = _lined(np.asarray(image.convert("RGB")), paper)
@@ -229,11 +229,11 @@ def _measured(image: Image.Image) -> Image.Image:
     return page
 
 
-def dither(image: Image.Image, colours: str) -> Image.Image:
-    """Reduce an RGB image to the panel's 6 inks (returns mode "P"), the way `colours`,
-    a `PANEL_COLOURS` key, picks them."""
-    if colours == MEASURED:
-        return _measured(image)
+def dither(image: Image.Image, profile: str) -> Image.Image:
+    """Reduce an RGB image to the panel's 6 inks (returns mode "P"), the way `profile`,
+    a `PROFILES` key, picks them."""
+    if profile == CALIBRATED:
+        return _calibrated(image)
     return _pop(image).quantize(palette=_palette_image(), dither=Image.Dither.FLOYDSTEINBERG)
 
 

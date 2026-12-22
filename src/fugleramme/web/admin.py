@@ -53,7 +53,7 @@ from ..names import (
     source_of,
 )
 from ..render.collage import KEY_LIMIT, NO_LIMIT, RANKINGS, by_species
-from ..render.dither import PANEL_COLOURS
+from ..render.dither import PROFILES
 from ..render.fonts import FONTS, LABEL_SIZES, face, load, needs_shaping
 from ..render.packing import LAYOUTS
 from ..settings import (
@@ -730,7 +730,7 @@ def frame_tab(settings: Settings, panel_size: tuple[int, int], detected: bool) -
         panel_size=picked,
         rotations=[(r, f"{r}° {_ASPECT[r % 180]}") for r in ROTATIONS],
         refreshes=_refreshes(settings),
-        colours=list(PANEL_COLOURS.items()),
+        profiles=list(PROFILES.items()),
         resolutions=resolutions,
         aspects=[(aspect, aspect) for aspect in WEB_ASPECTS],
     )

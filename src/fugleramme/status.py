@@ -57,6 +57,9 @@ class Status:
     rendered_at: datetime | None = None
     # For /frame.e6.
     frame: Frame | None = None
+    # `frame`, the page it was dithered from, and the `rendering_profile` it was dithered in,
+    # for a client of /frame.e6 that asks for another profile.
+    drawn: tuple[Frame, Image.Image, str] | None = None
     push_error: str | None = None
     # Update state: the admin view writes `requested`, the loop does the work.
     update_available: str | None = None
@@ -78,6 +81,7 @@ class Status:
             self.mat_test = test = None
         return test
 
-    def rendered(self, frame: Frame) -> None:
+    def rendered(self, frame: Frame, page: Image.Image, profile: str) -> None:
         self.rendered_at = _now()
+        self.drawn = (frame, page, profile)
         self.frame = frame

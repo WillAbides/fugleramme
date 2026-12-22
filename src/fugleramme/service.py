@@ -276,7 +276,7 @@ def run(config: Config) -> None:
                 modes.state_key(ctx),
                 outside,
                 settings.rotation,
-                settings.panel_colours,
+                settings.rendering_profile,
                 test is not None,
             )
             # The floor paces the birds alone; a saved setting, or a test starting or
@@ -287,21 +287,22 @@ def run(config: Config) -> None:
             )
             if due and test is not None:
                 # The glass's alone: /frame.e6 and /frame.png keep the page.
-                page = dither(modes.render(ctx), settings.panel_colours)
-                pending = (banded(page, ctx.margin, BLACK), settings.rotation)
+                tested = dither(modes.render(ctx), settings.rendering_profile)
+                pending = (banded(tested, ctx.margin, BLACK), settings.rotation)
                 log.info("Showing a margin test on the panel at %dx%d", *size)
                 last_key, last_settings = key, paced
             elif due:
-                panel_image = dither(modes.render(ctx), settings.panel_colours)
+                page = modes.render(ctx)
+                panel_image = dither(page, settings.rendering_profile)
                 panel_image.save(config.output_path)
                 log.info("Rendered %s for the panel at %dx%d", ctx.mode, *size)
                 frame = (panel_image, settings.rotation)
                 external = frame
                 if outside != size:
                     page = modes.render(replace(ctx, resolution=outside))
-                    external = (dither(page, settings.panel_colours), frame[1])
+                    external = (dither(page, settings.rendering_profile), frame[1])
                     log.info("Rendered %s for the external panel at %dx%d", ctx.mode, *outside)
-                status.rendered(external)
+                status.rendered(external, page, settings.rendering_profile)
                 last_key, last_settings, last_render = key, paced, time.monotonic()
                 pending = frame if panel is not None else None
             if unreachable:
