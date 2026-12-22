@@ -19,7 +19,7 @@ The shortest time the panel holds a render before newly heard birds may change i
 
 ### Panel colours
 
-How the page is reduced to the panel's six inks. Default is **Standard**, which dithers against Pimoroni's palette for the Inky Impression. **Measured inks** dithers against the inks of a 13.3" Spectra 6 panel as photographed by [paperlesspaper](https://docs.paperlesspaper.de/panels/dke-13-3-inch). On some panels it keeps greens truer, but it leaves the page plain white, so a white bird can fade into it, and it takes about five times as long to draw. Applies to the Inky Impression and the external e-ink panel. Without a panel there is nothing to colour, and therefore the option is disabled.
+How the page is reduced to the panel's six inks. Default is **Standard**, which dithers against Pimoroni's palette for the Inky Impression. **Measured inks** dithers against the inks of a 13.3" Spectra 6 panel as photographed by [paperlesspaper](https://docs.paperlesspaper.de/panels/dke-13-3-inch). On some panels it keeps greens truer, but it takes about five times as long to draw. Applies to the Inky Impression and the external e-ink panel. Without a panel there is nothing to colour, and therefore the option is disabled.
 
 ### Resolution (web only)
 

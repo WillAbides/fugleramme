@@ -129,6 +129,18 @@ def test_exact_black_stays_black_beside_colour():
     assert (numpy.array(dither(Image.fromarray(page), MEASURED))[:, 20:30] == BLACK).all()
 
 
+@pytest.mark.parametrize("colours", PANEL_COLOURS)
+def test_a_bird_whiter_than_the_paper_stands_off_it(colours):
+    # #138: the panel has one white, so all that sets a white bird off the page is the
+    # page's speckle.
+    page = numpy.full((64, 160, 3), PANEL_PAPER, numpy.uint8)
+    page[:, 80:] = 255
+    inks = numpy.array(dither(Image.fromarray(page), colours))
+    white = 1
+    assert (inks[:, 8:72] != white).mean() > 0.02
+    assert (inks[:, 88:152] == white).all()
+
+
 def test_the_external_panel_takes_its_pick_else_the_inky_s_size_else_the_13_inch():
     device = FakeInky()
     device.resolution = (800, 480)

@@ -175,6 +175,10 @@ _REACH = _INK_LIGHT.max(axis=0)
 # blue or red dot rather than a white one, which averages the same and reads as less grain.
 _PICK = np.array([2, 1, 1], np.float32)
 _INK_LAB = _lab(_INK_LIGHT) * _PICK
+# The share of yellow dots the paper takes, about as many as STANDARD gives it. The panel has
+# one white, so this speckle is all that sets a bird paler than the paper off the page (#138).
+_SPECKLE = 0.04
+_PAPER_TONE = (1 - _SPECKLE) * _INK_LIGHT[1] + _SPECKLE * _INK_LIGHT[2]
 
 
 def _diffuse(light: np.ndarray, black: np.ndarray) -> np.ndarray:
@@ -207,11 +211,14 @@ def _diffuse(light: np.ndarray, black: np.ndarray) -> np.ndarray:
 
 
 def _measured(image: Image.Image) -> Image.Image:
-    """MEASURED: the page's paper is the white ink, and the faint lines in pale plumage
-    are deepened first."""
+    """MEASURED: the page's paper is `_PAPER_TONE`, so anything paler than it is the bare
+    white ink, and the faint lines in pale plumage are deepened first."""
     paper = np.array(PANEL_PAPER, np.float64)
     rgb = _lined(np.asarray(image.convert("RGB")), paper)
-    levels = [(_linear(np.arange(256)) / _linear(one)).astype(np.float32) for one in paper]
+    levels = [
+        (_linear(np.arange(256)) / _linear(one) * tone).astype(np.float32)
+        for one, tone in zip(paper, _PAPER_TONE, strict=True)
+    ]
     light = np.empty(rgb.shape, np.float32)
     for top in range(0, rgb.shape[0], _BAND):
         for c, level in enumerate(levels):
