@@ -22,10 +22,11 @@ function syncMode() {
   dim(ranking, on && capped);
 }
 
-// Without a panel there is nothing to turn or lock to.
+// Without a panel there is nothing to turn, colour or lock to.
 function syncPanel() {
   reveal(document.getElementById("panel-size"), form.external_panel.checked);
   dim(form.rotation.closest("label"), Boolean(glass()));
+  dim(form.panel_colours.closest("label"), Boolean(glass()));
   dim(document.getElementById("web-lock"), Boolean(glass()));
   const hint = document.getElementById("lock-hint");
   hint.setAttribute("aria-label", glass() ? hint.dataset.on : hint.dataset.off);

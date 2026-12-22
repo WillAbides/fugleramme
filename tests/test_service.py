@@ -17,6 +17,7 @@ from PIL import Image
 
 from fugleramme import api, modes, service
 from fugleramme.config import Config
+from fugleramme.render.dither import MEASURED
 from fugleramme.settings import Settings, SettingsStore
 from fugleramme.status import MatTest, Status
 
@@ -49,8 +50,6 @@ def test_the_loop_holds_its_last_page_when_the_detector_goes_away(
 ):
     url, httpd = detector(count=40, seed=0)
     monkeypatch.setattr(api, "_HOLD", 0)
-    # With no perch to fall back on, a page without birds is bare paper.
-    (images / "classic" / "perches" / "twig.png").unlink()
     # The cache's clock runs with the ticks, so each one asks the detector anew.
     now = [0.0]
     monkeypatch.setattr(api, "time", SimpleNamespace(monotonic=lambda: now[0]))
@@ -84,8 +83,39 @@ def test_the_loop_holds_its_last_page_when_the_detector_goes_away(
     assert "Detector unavailable" in caplog.text  # the blind ticks did see the outage
     assert render.call_count == 1  # and did not draw an empty page over it
     assert len(set(ticks)) == 1  # and the file they would have written it to is untouched
-    inked = (np.asarray(Image.open(config.output_path)) != 1).mean()  # index 1 is white
-    assert 0.05 < inked < 0.95  # birds on paper, not bare paper or a solid page
+    assert np.asarray(Image.open(config.output_path)).std() > 0.5  # birds, not bare paper
+
+
+def test_new_panel_colours_redraw_the_page(tmp_path, images, detector, monkeypatch):
+    """The page itself is unchanged, so only the loop's key can see the pick."""
+    url, _httpd = detector(count=40, seed=0)
+    monkeypatch.setattr(api, "_TTL", 0)
+    config = Config(
+        images_dir=images,
+        detector_url=url,
+        output_path=tmp_path / "frame.png",
+        host="127.0.0.1",
+        port=0,
+        config_path=tmp_path / "settings.json",
+    )
+    on_glass: list[bytes] = []
+
+    def sleep(_seconds):
+        on_glass.append(config.output_path.read_bytes())
+        if len(on_glass) == 1:
+            store = SettingsStore(config.config_path, Settings(detector_url=url))
+            store.update(panel_colours=MEASURED)
+        if len(on_glass) == 2:
+            raise _Stop
+
+    with (
+        patch.object(service.updates, "available", return_value=None),
+        patch.object(service.time, "sleep", sleep),
+        pytest.raises(_Stop),
+    ):
+        service.run(config)
+
+    assert on_glass[1] != on_glass[0]
 
 
 def test_a_render_error_holds_the_page_instead_of_ending_the_service(

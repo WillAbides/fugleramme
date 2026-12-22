@@ -10,7 +10,7 @@ import pytest
 from PIL import Image
 
 from fugleramme.panel import Panel, external_resolution, external_turn, resolution_of, to_glass
-from fugleramme.render.dither import BLACK, INKS, dither
+from fugleramme.render.dither import BLACK, INKS, MEASURED, PANEL_COLOURS, dither
 from fugleramme.render.paper import PANEL_PAPER
 
 # inky.inky_el133uf1.DESATURATED_PALETTE - what the driver quantizes against.
@@ -86,13 +86,14 @@ def test_rotation_that_does_not_fit_the_panel_raises():
     assert device.shown == 0
 
 
-def test_dither_survives_the_driver_untouched():
+@pytest.mark.parametrize("colours", PANEL_COLOURS)
+def test_dither_survives_the_driver_untouched(colours):
     # The driver re-dithers unless the image is "P" with exactly 6 palette
     # colours, and then remaps by nearest DESATURATED colour - which must be the
     # identity, or the panel shows the wrong ink.
     noise = Image.effect_noise((160, 120), 90).convert("L")
     source = Image.merge("RGB", (noise, noise.rotate(37), noise.rotate(90)))
-    image = dither(source)
+    image = dither(source, colours)
     assert image.mode == "P"
     assert len(image.palette.colors) == 6
 
@@ -115,7 +116,7 @@ def test_an_orange_redder_than_the_paper_keeps_its_red_on_the_glass():
     colour = (238, 204, 102)
     page = Image.new("RGB", (96, 96), colour)
     inks = _linear(INKS) / _linear(INKS[1])
-    glass = inks[numpy.array(dither(page))].reshape(-1, 3).mean(axis=0)
+    glass = inks[numpy.array(dither(page, MEASURED))].reshape(-1, 3).mean(axis=0)
     assert abs(glass[0] - _linear(colour)[0] / _linear(PANEL_PAPER)[0]) < 0.01
 
 
@@ -125,7 +126,7 @@ def test_exact_black_stays_black_beside_colour():
     page = numpy.full((8, 40, 3), PANEL_PAPER, numpy.uint8)
     page[:, :20] = (0, 170, 0)
     page[:, 20:30] = (0, 0, 0)
-    assert (numpy.array(dither(Image.fromarray(page)))[:, 20:30] == BLACK).all()
+    assert (numpy.array(dither(Image.fromarray(page), MEASURED))[:, 20:30] == BLACK).all()
 
 
 def test_the_external_panel_takes_its_pick_else_the_inky_s_size_else_the_13_inch():

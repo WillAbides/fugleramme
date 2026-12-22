@@ -19,7 +19,7 @@ from PIL import Image
 from fugleramme.config import DEFAULT_PANEL_SIZE, PANEL_SIZES
 from fugleramme.names import PERCHES
 from fugleramme.render.collage import render_collage
-from fugleramme.render.dither import INKS, dither
+from fugleramme.render.dither import INKS, STANDARD, dither
 from fugleramme.render.page import PANEL_PAPER, blank, draw_perch
 
 
@@ -88,7 +88,8 @@ def main() -> None:
     _tile(web_pages, size).save(args.out / "web.png")
 
     panel_pages = [
-        _in_inks(dither(page)) for page in _render_pages(birds, perches, size, textured=False)
+        _in_inks(dither(page, STANDARD))
+        for page in _render_pages(birds, perches, size, textured=False)
     ]
     _tile(panel_pages, size).save(args.out / "panel.png")
 

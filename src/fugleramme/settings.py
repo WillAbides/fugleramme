@@ -33,6 +33,7 @@ from .languages import NONE, SCIENTIFIC, STATION
 from .modes import DEFAULT_MODE, MODES
 from .names import PERCH_REGIONS
 from .render.collage import DEFAULT_MARGIN, DEFAULT_RANKING, NO_LIMIT, RANKINGS
+from .render.dither import PANEL_COLOURS, STANDARD
 from .render.fonts import DEFAULT_FONT, DEFAULT_LABEL_SIZE, FONTS, LABEL_SIZES
 from .render.packing import DEFAULT_LAYOUT, LAYOUTS
 from .source import (
@@ -130,6 +131,9 @@ class Settings:
     external_panel: bool = False
     # The external panel's size, a PANEL_SIZES key; SAME_AS_INKY until one is picked.
     external_panel_size: str = SAME_AS_INKY
+    # How every panel's page is reduced to its six inks, a PANEL_COLOURS key. STANDARD is
+    # the dither a frame had before there was a pick, so an update keeps it.
+    panel_colours: str = STANDARD
     lookback_hours: float = 24
     refresh_minutes: int = 0
     poll_seconds: int = 5
@@ -395,6 +399,9 @@ def _coerce(raw: dict, base: Settings | None = None) -> Settings:
             str(raw.get("external_panel_size", d.external_panel_size)),
             (SAME_AS_INKY, *PANEL_SIZES),
             d.external_panel_size,
+        ),
+        panel_colours=_one_of(
+            str(raw.get("panel_colours", d.panel_colours)), PANEL_COLOURS, d.panel_colours
         ),
         lookback_hours=_as_hours(raw.get("lookback_hours"), d.lookback_hours),
         refresh_minutes=_as_int(raw.get("refresh_minutes"), d.refresh_minutes, 0, 24 * 60),

@@ -15,6 +15,8 @@ import numpy as np
 import pytest
 from PIL import Image
 
+from fugleramme.render.dither import MEASURED, STANDARD
+
 pytestmark = pytest.mark.skipif(
     platform.libc_ver()[0] != "glibc", reason="measures glibc's allocator, through /proc"
 )
@@ -80,7 +82,7 @@ print(json.dumps(sizes))
 _PANEL_PAGE = """
 page = Image.new("RGB", (1600, 1200), PANEL_PAPER)
 before = mb("VmRSS")
-dither(page)
+dither(page, sys.argv[2])
 dithered = mb("VmHWM") - before
 before = mb("VmRSS")
 render_collage(entries[:36], (1600, 1200), show_names=False, textured=False)
@@ -105,9 +107,9 @@ def plates(tmp_path_factory):
     return folder
 
 
-def _measured(script: str, plates):
+def _measured(script: str, plates, *args: str):
     done = subprocess.run(
-        [sys.executable, "-c", _START + script, str(plates)],
+        [sys.executable, "-c", _START + script, str(plates), *args],
         check=True,
         stdout=subprocess.PIPE,
         timeout=120,
@@ -124,12 +126,13 @@ def test_memory_does_not_build_up_from_one_render_to_the_next(plates):
     assert sizes[-1] - sizes[0] < 35, sizes
 
 
-def test_a_render_peaks_under_its_ceiling(plates):
-    """Two tripwires, each with room for a library to grow in. The dither takes the
-    process 33 MB above where it stood, and 80 MB or more with its pre-pass over the
-    whole page at once, or with one more copy of the page in float64. Packing and
-    drawing this page takes 57 MB, and 157 MB with every decoded plate kept to the end
-    of the draw."""
-    dithered, drawn = _measured(_PANEL_PAGE, plates)
+@pytest.mark.parametrize("colours", [STANDARD, MEASURED])
+def test_a_render_peaks_under_its_ceiling(plates, colours):
+    """Two tripwires, each with room for a library to grow in. The standard dither takes
+    the process 40 MB above where it stood, and 80 MB or more with its pre-pass over the
+    whole page at once, or with one more copy of the page in float64. The measured one
+    takes 33 MB. Packing and drawing this page takes 57 MB, and 157 MB with every decoded
+    plate kept to the end of the draw."""
+    dithered, drawn = _measured(_PANEL_PAGE, plates, colours)
     assert dithered < 55
     assert drawn < 75

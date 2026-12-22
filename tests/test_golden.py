@@ -20,7 +20,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from fugleramme.render.dither import dither
+from fugleramme.render.dither import MEASURED, STANDARD, dither
 from fugleramme.render.paper import PAD, PANEL_PAPER, process_sprite
 
 EXPECTED = Path(__file__).parent / "expected"
@@ -64,9 +64,7 @@ def _page() -> Image.Image:
     """The panel's flat paper with two birds on it, one saturated and one pale, each in
     a halo a few levels off the paper, and a strip of pure colour straight on the paper.
     The pale bird's halo runs off the page at two sides, deeper than the dither follows
-    a halo, with no bare paper in it and some of it at the very tone where a halo ends.
-    The pale bird is drawn by an outline a few levels under the paper, as a scan draws one,
-    and that outline is all that sets it off from the page."""
+    a halo, with no bare paper in it and some of it at the very tone where a halo ends."""
     width, height = 181, 150
     y, x = np.mgrid[:height, :width]
     page = np.empty((height, width, 3), np.int64)
@@ -83,9 +81,6 @@ def _page() -> Image.Image:
         else:
             ramp = np.stack([(5 * x) % 256, (3 * y + x) % 256, (255 - 4 * x) % 256], -1)
         page[bird] = ramp[bird]
-        if pale:
-            outline = bird & (out >= 25**2)
-            page[outline] = np.array(PANEL_PAPER) - 12
     for n, colour in enumerate([(200, 30, 30), (30, 140, 60), (30, 50, 170), (230, 200, 40)]):
         page[128:143, 14 + 39 * n : 50 + 39 * n] = colour
     page[128:143, 14:170] -= (y[128:143, 14:170, None] - 128) * 6
@@ -103,7 +98,8 @@ DRAWN: dict[str, Callable[[], Image.Image]] = {
     "halo-coloured-flat": lambda: process_sprite(_cutout(*_COLOURED), (0, 0), textured=False),
     "halo-pale-textured": lambda: process_sprite(_cutout(*_PALE), (516 - PAD, 456 - PAD)),
     "halo-pale-flat": lambda: process_sprite(_cutout(*_PALE), (0, 0), textured=False),
-    "dither-page": lambda: dither(_page()),
+    "dither-page": lambda: dither(_page(), STANDARD),
+    "dither-page-measured": lambda: dither(_page(), MEASURED),
 }
 
 

@@ -43,6 +43,8 @@
     <select name="rotation">{{ options(rotations, settings.rotation) }}</select></label>
   <label><span>Refresh {{ hint("How long the panel holds a page before new birds may change it") }}</span>
     <select name="refresh_minutes">{{ options(refreshes, settings.refresh_minutes) }}</select></label>
+  <label><span>Panel colours {{ hint("How the page is reduced to the panel's six inks.\n\nStandard dithers against Pimoroni's palette for the Inky Impression. Measured inks dithers against the inks of a 13.3\" Spectra 6 panel as photographed. It can keep greens truer, but leaves the page plain white, so a white bird can fade into it, and it takes longer to draw.") }}</span>
+    <select name="panel_colours">{{ options(colours, settings.panel_colours) }}</select></label>
 </div>
 
 <div class="card">
