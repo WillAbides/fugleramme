@@ -191,6 +191,8 @@ A program that checks often does not have to re-download the same picture twice:
 
 While the detectors are unreachable the frame keeps sending its last page, and answers `503` only if it has none yet.
 
+`/collage.json` returns what's on the page as JSON, see [JSON endpoints](#json-endpoints).
+
 Programs for such screens live in [fugleramme/clients](https://github.com/fugleramme/clients).
 
 ## On an external e-ink panel
@@ -212,9 +214,11 @@ another device to render its content:
   or the 7.5" Spectra 6 panel of a
   [Bigme F7 Pro](https://store.bigme.vip/products/bigme-7-3f7-pro-smart-digital-color-e-ink-photo-frame)
   photo frame.
+- `/frame.json` returns what's on the page as JSON, see
+  [JSON endpoints](#json-endpoints).
 
 > [!IMPORTANT]
-> Like the kiosk, `/frame.e6` and `/frame.png` need no sign-in: anyone who can
+> Like the kiosk, `/frame.e6`, `/frame.png` and `/frame.json` need no sign-in: anyone who can
 > reach the frame can read them.
 
 To activate these endpoints, enable **External e-ink panel** on the admin page,
@@ -229,7 +233,7 @@ The page comes in the frame's [**Rendering profile**](frame.md#rendering-profile
 
 **External panel size** and **Rotation** are separate choices: the first is the width × height your panel takes, the second is how the frame actually hangs. If the panel refuses the image, the size is likely wrong. If it shows sideways, check the size first, then Rotation.
 
-Every response from `/frame.e6` and `/frame.png`, errors included, has these headers:
+Every response from `/frame.e6`, `/frame.png` and `/frame.json`, errors included, has these headers:
 
 | Header | Example | For |
 | --- | --- | --- |
@@ -324,6 +328,52 @@ The response carries an `ETag`; send it back as `If-None-Match` and an
 unchanged page responds with `304` and nothing to download. `404` means the
 setting is off or the panel size is not 7.3", 7.5" or 13.3", and `503` that
 the frame has not drawn a page yet.
+
+## JSON endpoints
+
+Return what's on the page as JSON, e.g. to show the names on a second screen or in Home Assistant:
+
+- `/frame.json` - what's in `/frame.png`. (Needs an Inky or **External e-ink panel** enabled, otherwise returns `404`)
+- `/collage.json` - what's in `/collage.png`. (Always available)
+
+These are [two separate pictures](#two-pictures), and may not show the same birds at the same time. Use the one that matches your shown medium.
+
+```json
+{
+  "birds": [
+    {
+      "number": 1,
+      "names": ["Spettmeis", "Eurasian Nuthatch"],
+      "scientific_name": "Sitta europaea",
+      "new": true,
+      "credit": {"name": "von Wright", "url": "https://commons.wikimedia.org/wiki/File:..."}
+    }
+  ],
+  "perch": null,
+  "border": {
+    "credit": {"name": "Warby", "url": "https://commons.wikimedia.org/wiki/File:..."}
+  }
+}
+```
+
+Each bird has:
+
+- `number` - the number next to the bird, or `null` if bird names or **Numbered key** are off (and in the single-bird modes)
+- `names` - the primary language first, then the second language (if set and different)
+- `scientific_name` - the scientific name, unaffected by language settings (use this as a consistent identifier)
+- `new` - `true` if the bird was heard for the first time in the last 24 hours
+- `credit` - the source of the artwork and a link to it, or `null` if unknown (`url` can also be `null`)
+
+The rest of the page:
+
+- `perch` - the source of the perch shown when there are no birds, otherwise `null`
+- `border` - the source of the border, or `null` if **Border** is **None**
+
+If the source is unknown, `credit` is `null` here too.
+
+More fields may be added, but these won't be renamed or removed.
+
+No sign-in needed. Both endpoints have an `ETag` like the images, and return `503` until the first page is drawn.
 
 ## As a desktop wallpaper and/or screensaver (MacOs)
 

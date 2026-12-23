@@ -163,12 +163,37 @@ def _set_cookie(value: str, seconds: int) -> str:
     return f"{COOKIE}={value}; Max-Age={seconds}; Path={BASE_PATH or '/'}; HttpOnly; SameSite=Lax"
 
 
-def _banded_png(ctx: modes.Context) -> bytes:
+def _banded_page(ctx: modes.Context) -> tuple[bytes, modes.Listing]:
     """The kiosk's page under a margin test, rendered past the page cache so the band
     never lands in it."""
     buffer = io.BytesIO()
-    banded(modes.render(ctx).convert("RGB"), ctx.margin, (0, 0, 0)).save(buffer, format="PNG")
-    return buffer.getvalue()
+    image, listing = modes.page(ctx)
+    banded(image.convert("RGB"), ctx.margin, (0, 0, 0)).save(buffer, format="PNG")
+    return buffer.getvalue(), listing
+
+
+def _credit_json(credit: modes.Credit | None) -> dict[str, object] | None:
+    return credit and {"name": credit.name, "url": credit.url}
+
+
+def _art_json(art: modes.Art | None) -> dict[str, object] | None:
+    return art and {"credit": _credit_json(art.credit)}
+
+
+def _listing_json(listing: modes.Listing) -> bytes:
+    """Promised to outside programs: a field may be added here, never renamed or removed."""
+    birds = [
+        {
+            "number": bird.number,
+            "names": bird.names,
+            "scientific_name": bird.scientific_name,
+            "new": bird.new,
+            "credit": _credit_json(bird.credit),
+        }
+        for bird in listing.birds
+    ]
+    page = {"birds": birds, "perch": _art_json(listing.perch), "border": _art_json(listing.border)}
+    return json.dumps(page, ensure_ascii=False).encode()
 
 
 def make_handler(
@@ -188,7 +213,7 @@ def make_handler(
 
     # Held across requests: an outage must not blank every viewer at once. Tied
     # to the detector that drew it, since another station's birds are not ours.
-    last_page: bytes | None = None
+    last_page: tuple[bytes, modes.Listing] | None = None
     last_from = ""
     # The panel page last packed for /frame.e6, the poll it carried, and the frame
     # it was packed from.
@@ -460,7 +485,8 @@ def make_handler(
             state = status.wifi
             return state if state is not None and state.up else None
 
-        def _page_png(self):
+        def _web_page(self) -> tuple[bytes, modes.Listing]:
+            """The web page as PNG, and what it shows."""
             nonlocal last_page, last_from
             shown = self._setup_shown()
             if shown is not None:
@@ -470,20 +496,25 @@ def make_handler(
                 )
                 buffer = io.BytesIO()
                 page.save(buffer, format="PNG")
-                self._send_cached(buffer.getvalue(), "image/png")
-                return
+                return buffer.getvalue(), modes.Listing()
             if source.base_url != last_from:
                 last_page, last_from = None, source.base_url
             test = status.testing()
             try:
                 ctx = self._context(under_test(store.get(), test))
-                last_page = modes.png_bytes(ctx) if test is None else _banded_png(ctx)
+                last_page = modes.png_page(ctx) if test is None else _banded_page(ctx)
             except Unavailable as exc:
                 if last_page is None:
                     raise
                 self.degraded = True
                 note(f"Detector unavailable, serving the last kiosk page ({exc})", True)
-            self._send_cached(last_page, "image/png")
+            return last_page
+
+        def _page_png(self):
+            self._send_cached(self._web_page()[0], "image/png")
+
+        def _page_json(self):
+            self._send_cached(_listing_json(self._web_page()[1]), JSON)
 
         def _preview_png(self):
             # The panel's page where there is one, else the kiosk's.
@@ -555,6 +586,16 @@ def make_handler(
                 to_glass(frame[0], turn).save(buffer, format="PNG")
                 pictured = (frame, turn, buffer.getvalue())
             self._send_cached(pictured[2], "image/png", self._client_headers())
+
+        def _frame_json(self):
+            if glass(store.get()) is None:
+                self._send(404, b"not found", "text/plain", self._client_headers())
+                return
+            listing = status.listing
+            if listing is None:
+                self._send(503, b"no page rendered yet", "text/plain", self._client_headers())
+                return
+            self._send_cached(_listing_json(listing), JSON, self._client_headers())
 
         def _state(self):
             # Cheap enough to poll: one grouped query, no render.
@@ -644,6 +685,8 @@ def make_handler(
 
         ROUTES: ClassVar[dict] = {
             "/collage.png": _page_png,
+            "/collage.json": _page_json,
+            "/frame.json": _frame_json,
             "/frame.e6": _e6,
             "/frame.png": _frame_png,
             "/preview.png": _preview_png,
@@ -788,7 +831,7 @@ def make_handler(
                 # Without this the old password, set back, would revive the cookies it signed.
                 if password is not None and password != store.get().admin_password:
                     changes["session_secret"] = secrets.token_urlsafe(32)
-                store.update(**changes)
+                store.update(**admin.repointed(changes, store.get()))
                 status.mat_test = None
             self._redirect("/admin")
 

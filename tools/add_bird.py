@@ -50,6 +50,7 @@ from fugleramme.names import (
     canonical,
     manifest,
     normalize,
+    style_spec,
 )
 from fugleramme.render.paper import PAD, paper_texture, process_sprite
 from fugleramme.render.sizes import GEOMETRY
@@ -298,7 +299,7 @@ def prepare(path: Path, cap: int = CAP) -> Image.Image:
     return img
 
 
-def preview(img: Image.Image, out: Path, size: int = PREVIEW) -> None:
+def preview(img: Image.Image, out: Path, size: int = PREVIEW, *, paper_halo: bool = True) -> None:
     """The bird on the frame's own paper, at the frame's own halo treatment - the
     only honest look at whether the cut-out sits on the page."""
     scale = size * _BIRD / max(img.size)
@@ -308,7 +309,7 @@ def preview(img: Image.Image, out: Path, size: int = PREVIEW) -> None:
     )
     canvas = paper_texture(size, size)
     origin = ((size - scaled.width) // 2 - PAD, (size - scaled.height) // 2 - PAD)
-    sprite = process_sprite(scaled, origin)
+    sprite = process_sprite(scaled, origin, paper_halo=paper_halo)
     canvas.paste(sprite, origin, sprite)
     out.parent.mkdir(parents=True, exist_ok=True)
     canvas.save(out, format="PNG")
@@ -341,11 +342,13 @@ def choose_pose() -> str:
 
 def check_attribution(style: Path, source: str) -> None:
     """ATTRIBUTION.md is prose about terms, so it is written by hand - but a source
-    key naming no section there shows the reader nothing, so say when that happens."""
+    with no entry there shows the reader nothing, so say when that happens."""
     path = style / ATTRIBUTION
-    text = path.read_text().lower() if path.exists() else ""
-    if source.lower() not in text:
-        print(f"  ! {source} is not named in {style.name}/{ATTRIBUTION} - add its terms by hand")
+    text = path.read_text() if path.exists() else ""
+    if f"**{source}** - " not in text:
+        print(
+            f"  ! no entry in {style.name}/{ATTRIBUTION} starts with **{source}** - add its terms"
+        )
 
 
 def record(style: Path, filename: str, entry: dict[str, str]) -> None:
@@ -429,7 +432,11 @@ def main() -> None:
     parser.add_argument(
         "--key", default="", help="filename stem outright, for a hybrid or an exception"
     )
-    parser.add_argument("--source", default="", help="manifest source key; asked for if omitted")
+    parser.add_argument(
+        "--source",
+        default="",
+        help="as its ATTRIBUTION.md entry starts, e.g. Gould; asked for if omitted",
+    )
     parser.add_argument("--url", default="", help="manifest link to the plate")
     parser.add_argument(
         "--pose",
@@ -478,7 +485,7 @@ def main() -> None:
     # Written on a dry run too: the point of the preview is deciding whether to
     # keep the cut-out, and it lands wherever you point it, not in the style.
     if args.preview:
-        preview(img, args.preview)
+        preview(img, args.preview, paper_halo=style_spec(style).paper_halo)
         print(f"  preview: {args.preview}")
 
     if args.dry_run:

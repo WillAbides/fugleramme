@@ -3,12 +3,13 @@
 The filename check replaces a hand-maintained mapping: every bird must use a
 name on the bird label list or be an explicit exception. The manifest check ensures
 every shipped bird and perch names the work it came from, and that the work it names
-is one ATTRIBUTION.md actually describes - a manifest key is only a word until
+is one ATTRIBUTION.md actually describes - a source is only a name until
 something maps it to terms and a licence. It also holds every bird to a pose and
 every perch to a region. The bird box checks hold geometry.json
 and the plates to each other, both ways: the boxes are hand-made data the collage
 scales by, and a wrong one comes out as a bird drawn at the wrong size rather than
-as an error.
+as an error. The style spec checks hold each shipped style.json to every key the
+frame reads, and classic's to the values no file would give.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from __future__ import annotations
 import csv
 import json
 import re
+from dataclasses import fields
 from pathlib import Path
 
 from fugleramme import taxa
@@ -25,8 +27,11 @@ from fugleramme.names import (
     PERCH_REGIONS,
     PERCHES,
     POSES,
+    STYLE_SPEC,
     SUFFIXES,
+    StyleSpec,
     normalize,
+    style_spec,
 )
 from fugleramme.render.sizes import GEOMETRY, SIZES
 
@@ -212,6 +217,20 @@ def test_every_bird_box_was_drawn_on_the_plate_it_is_filed_under(library):
     assert not stale, "bird boxes drawn on a crop that has since moved:\n" + "\n".join(stale)
 
 
+def test_every_shipped_style_spec_names_every_key():
+    """Each key the frame reads is on show in a shipped folder, so a key the frame
+    learns has to be written here too."""
+    known = {field.name for field in fields(StyleSpec)}
+    for style in sorted(path for path in IMAGES.iterdir() if _artwork(path)):
+        assert set(json.loads((style / STYLE_SPEC).read_text())) == known, style.name
+
+
+def test_classic_keeps_the_values_no_style_spec_would_give():
+    """An updated frame reads this file where it read none, so a value that differs
+    repaints every panel and changes how classic draws."""
+    assert style_spec(IMAGES / "classic") == StyleSpec()
+
+
 def test_every_artwork_image_has_attribution():
     missing = []
     for style in sorted(path for path in IMAGES.iterdir() if path.is_dir()):
@@ -263,12 +282,11 @@ def test_every_shipped_bird_names_a_known_pose():
 
 
 def test_every_manifest_source_is_named_in_attribution():
-    """A source key has to resolve to terms someone wrote down.
+    """A source has to resolve to terms someone wrote down.
 
-    `source_of` hands the admin page the manifest's key and nothing more, so a
-    key with no ATTRIBUTION.md entry ships artwork whose licence is recorded
-    nowhere. Entries name their key as inline code (``Manifest key: `gould` ``),
-    since the prose heading is for humans and does not match the key by rule.
+    The info panel shows the manifest's source as it is written, so one with no
+    ATTRIBUTION.md entry ships artwork whose licence is recorded nowhere. An entry
+    starts with its source in bold, spelled the same (``**Gould** - ``).
     """
     orphans = []
     for style in sorted(path for path in IMAGES.iterdir() if path.is_dir()):
@@ -277,7 +295,7 @@ def test_every_manifest_source_is_named_in_attribution():
             continue
         credits = style / ATTRIBUTION
         text = credits.read_text() if credits.exists() else ""
-        named = set(re.findall(r"`([^`]+)`", text))
+        named = set(re.findall(r"^\*\*(.+?)\*\* - ", text, re.MULTILINE))
         for entry in json.loads(path.read_text()).values():
             source = entry.get("source") if isinstance(entry, dict) else None
             if isinstance(source, str) and source.strip() and source not in named:

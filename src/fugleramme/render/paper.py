@@ -20,13 +20,18 @@ TARGET_PAPER = (242, 237, 226)
 # quantises flat - and so does any bird brighter than it. Toned off the palette
 # white, the dither stipples the page and leaves white plumage bare. See #138.
 PANEL_PAPER = (233, 225, 202)
+# The short side of the page the feather and the ring at the cut are sized for. A smaller page
+# takes them down with it, or they cover the outline of a pale bird; a larger one keeps them.
+FULL_PAGE = 1200
 FEATHER = 5  # gaussian blur sigma (px)
+CUT_RING = 4  # px from the cut, where the scan's bright fringe is levelled to paper
 PAD = 16  # transparent margin for the feather to bleed into
 TILE = 512  # px, repeated by kiosk.html too
 STRENGTH = 1.6  # levels
 BETA = 2.0  # higher is cloudier
 LARGEST = 96  # px, largest cloud
 HALO_REACH = 24  # px from the cut
+INK_ALPHA = 24  # a cut-out's pixel above this alpha is drawn; at or below it is paper
 HALO_BLOCK = 4  # px, resolution of the local tone
 HALO_SMOOTH = 1  # blocks either side
 HALO_SHIFT = 6  # levels, cap
@@ -122,11 +127,16 @@ def process_sprite(
     at: tuple[int, int],
     target=None,
     textured: bool = True,
+    *,
+    paper_halo: bool = True,
+    short: int = FULL_PAGE,
 ) -> Image.Image:
     """Normalise a scaled RGBA sprite's paper halo to the shared tone and
     feather its edge. Returns a PAD-padded image to paste with its corner at
     `at`. When textured, the halo takes the page's texture under it so its edge
-    does not read as an outline; on the flat panel page it stays flat."""
+    does not read as an outline; on the flat panel page it stays flat. A sprite
+    with no paper halo comes back as it is, only padded. `short` is the page's
+    short side."""
     target = target or (TARGET_PAPER if textured else PANEL_PAPER)
     # one uint8 buffer throughout, padded so the feather has room. `out` is the
     # sprite in its middle and `rgb` the same pixels, so `rgb` follows every write
@@ -136,11 +146,16 @@ def process_sprite(
     padded[..., :3] = target
     out = padded[PAD : PAD + h, PAD : PAD + w]
     out[:] = np.asarray(sprite)
+    if not paper_halo:
+        # A clean cut-out: its pale pixels are plumage, and the feather would fade the
+        # bird where a scan only loses paper.
+        return Image.fromarray(padded, "RGBA")
     alpha, rgb = out[..., 3], out[..., :3]
-    opaque = alpha > 24
+    opaque = alpha > INK_ALPHA
 
+    scale = min(1.0, short / FULL_PAGE)
     # sample the halo tone from the opaque ring next to the transparent edge
-    near_edge = _box_sum((~opaque).astype(np.int32), 4) > 0
+    near_edge = _box_sum((~opaque).astype(np.int32), max(1, round(CUT_RING * scale))) > 0
     ring = near_edge & opaque
     sampled = np.median(rgb[ring], axis=0) if ring.sum() > 50 else np.array(target)
     # float32 holds a median of whole numbers exactly, and `dist` below comes out half the size
@@ -177,7 +192,7 @@ def process_sprite(
 
     # give all transparent pixels the paper tone so the feathered edge reveals
     # paper, not whatever RGB sat under the alpha
-    paper_mask = padded[..., 3] <= 24
+    paper_mask = padded[..., 3] <= INK_ALPHA
     for c in range(3):
         np.putmask(padded[..., c], paper_mask, target[c])
 
@@ -191,7 +206,7 @@ def process_sprite(
             padded[..., c] = np.clip(padded[..., c] + texture, 0, 255)
 
     feathered = np.asarray(
-        Image.fromarray(padded[..., 3]).filter(ImageFilter.GaussianBlur(FEATHER))
+        Image.fromarray(padded[..., 3]).filter(ImageFilter.GaussianBlur(FEATHER * scale))
     )
     padded[..., 3] = feathered
     return Image.fromarray(padded, "RGBA")
